@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Art Dach - System Zarządzania Magazynem</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <script>
+        if (localStorage.getItem('artDach_theme') === 'dark') {
+            document.body.classList.add('dark-mode');
+        }
+    </script>
+
+    <div id="login-page" class="login-wrapper">
+        <div class="login-card">
+            <h1>Art Dach</h1>
+            <p>dklos / ArtDach2026</p>
+            <input type="text" id="user" placeholder="Login">
+            <input type="password" id="pass" placeholder="Hasło">
+            <button class="btn-login" onclick="login()">ZALOGUJ SIĘ</button>
+        </div>
+    </div>
+
+    <div id="main-system" style="display: none;">
+        <nav class="navbar">
+            <div style="font-weight: bold;">ART DACH ERP</div>
+            <div class="nav-links">
+                <a id="link-raporty" class="active" onclick="showView('raporty')">📄 RAPORTY</a>
+                <a id="link-stany" onclick="showView('stany')">📦 STANY</a>
+                <a id="link-archiwum" onclick="showView('archiwum')">📁 ARCHIWUM</a>
+                <a id="link-nowy-raport" onclick="showView('nowy-raport')">➕ NOWY RAPORT</a>
+                <a id="theme-toggle" onclick="toggleTheme()" style="color: var(--warning); font-weight: bold;">🌙 MOTYW</a>
+                <a onclick="location.reload()" style="color: #e74c3c;">WYLOGUJ</a>
+            </div>
+        </nav>
+
+        <div class="content">
+            <section id="raporty" class="view-section active">
+                <h2>Aktywne Raporty</h2>
+                <table>
+                    <thead><tr><th>ID</th><th>Data Utworzenia</th><th>Typ</th><th style="text-align: right;">Akcje</th></tr></thead>
+                    <tbody id="reports-table-body"></tbody>
+                </table>
+            </section>
+
+            <section id="stany" class="view-section">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2>Stany Magazynowe</h2>
+                    <button class="btn-save" style="width:auto; padding:10px 20px;" onclick="prepareAddProduct()">+ Dodaj Produkt</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 60px; text-align: center; vertical-align: top; font-size: 14px; opacity: 0.8;">Foto</th>
+                            <th><div class="sort-title" onclick="sortTable('name')">Produkt ↕</div><input type="text" class="filter-input" data-key="name" oninput="applyFilters()" placeholder="Filtruj..."></th>
+                            <th><div class="sort-title" onclick="sortTable('sku')">SKU ↕</div><input type="text" class="filter-input" data-key="sku" oninput="applyFilters()" placeholder="Filtruj..."></th>
+                            <th><div class="sort-title" onclick="sortTable('qty')">Ilość ↕</div><input type="text" class="filter-input" data-key="qty" oninput="applyFilters()" placeholder="Filtruj..."></th>
+                            <th><div class="sort-title" onclick="sortTable('loc')">Lokalizacja ↕</div><input type="text" class="filter-input" data-key="loc" oninput="applyFilters()" placeholder="Filtruj..."></th>
+                            <th><div class="sort-title" onclick="sortTable('supplier')">Kto przywiózł ↕</div><input type="text" class="filter-input" data-key="supplier" oninput="applyFilters()" placeholder="Filtruj..."></th>
+                            <th><div class="sort-title" onclick="sortTable('handler')">Kto rozłożył ↕</div><input type="text" class="filter-input" data-key="handler" oninput="applyFilters()" placeholder="Filtruj..."></th>
+                            <th style="text-align: right; vertical-align: top;">Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody id="products-table-body"></tbody>
+                </table>
+            </section>
+
+            <section id="archiwum" class="view-section">
+                <h2>Archiwum Systemowe</h2>
+                <table>
+                    <thead><tr><th>Nazwa / Wariant</th><th>Kod</th><th>Pochodzenie</th><th style="text-align: right;">Akcje</th></tr></thead>
+                    <tbody id="archive-table-body"></tbody>
+                </table>
+            </section>
+
+            <section id="nowy-raport" class="view-section">
+                <h2 id="report-form-title">Nowy Raport</h2>
+                <div style="background: var(--white); padding:20px; border-radius:10px; max-width:500px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+                    <label>Typ operacji:</label>
+                    <select id="r-type"><option>Przyjęcie (PZ)</option><option>Wydanie (WZ)</option></select>
+                    <button class="btn-save" onclick="saveReport()">ZAPISZ RAPORT</button>
+                    <button class="btn-login" style="background:#95a5a6; margin-top:5px;" onclick="showView('raporty')">ANULUJ</button>
+                </div>
+            </section>
+
+            <section id="produkt-form" class="view-section">
+                <h2 id="form-title">Dane Produktu</h2>
+                <div style="background: var(--white); padding:20px; border-radius:10px; max-width:500px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+                    <label style="font-weight:bold; color: var(--text);">Zdjęcie produktu (z folderu 'photos'):</label>
+                    <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Upewnij się, że plik fizycznie znajduje się w folderze "photos" obok pliku index.html.</p>
+                    <input type="file" id="f-image" accept="image/*" style="padding:5px;">
+                    <div id="image-preview-container" style="display:none; text-align:center; margin: 10px 0;">
+                        <img id="form-image-preview" src="" style="max-width:100px; max-height:100px; border-radius:8px; border: 2px solid var(--border); object-fit: cover;">
+                        <div id="form-image-path" style="font-size: 12px; color: var(--info); margin-top: 5px;"></div>
+                    </div>
+                    <hr style="border:0; border-top:1px solid var(--border); margin: 15px 0;">
+                    <input type="text" id="f-name" placeholder="Nazwa produktu">
+                    <input type="text" id="f-sku" placeholder="SKU">
+                    <input type="text" id="f-qty" placeholder="Ilość ogólna">
+                    <input type="text" id="f-loc" placeholder="Lokalizacja">
+                    <input type="text" id="f-supplier" placeholder="Kto przywiózł (Dostawca / Firma)">
+                    <input type="text" id="f-handler" placeholder="Kto rozłożył w magazynie (Imię i Nazwisko)">
+                    <label>Warianty (rozdziel średnikiem ';'):</label>
+                    <textarea id="f-variants" rows="3"></textarea>
+                    <button class="btn-save" onclick="saveProduct()">ZAPISZ</button>
+                    <button class="btn-login" style="background:#95a5a6; margin-top:5px;" onclick="showView('stany')">ANULUJ</button>
+                </div>
+            </section>
+        </div>
+
+        <div class="ai-fab" onclick="toggleAI()" title="Magiczny Asystent">🪄</div>
+        <div class="ai-panel" id="ai-panel">
+            <div class="ai-header">
+                <span>🤖 Smart Asystent</span>
+                <span style="cursor:pointer; opacity: 0.8;" onclick="toggleAI()">✖</span>
+            </div>
+            <div class="ai-body" id="ai-content">
+                </div>
+        </div>
+
+    </div>
+
+    <div id="product-modal" class="modal">
+        <div class="modal-content">
+            <span style="float:right; cursor:pointer; font-size:30px; font-weight:bold; color: var(--text-muted);" onclick="closeModal()">&times;</span>
+            <div style="display:flex; align-items:center; gap:20px; border-bottom: 2px solid var(--border); padding-bottom: 10px;">
+                <img id="m-image" src="" style="width:80px; height:80px; border-radius:8px; display:none; object-fit:cover; border: 1px solid var(--border);">
+                <h2 id="m-title" style="color: var(--text); margin:0;">Szczegóły Produktu</h2>
+            </div>
+            <div id="m-variants-list" style="margin-top: 20px;"></div>
+        </div>
+    </div>
+
+    <script>
+        const fullDachList = [
+            { name: "Blachodachówka", sku: "BD-01", qty: "1200 m2", loc: "A-1", supplier: "BudMat", handler: "Andrzej Kaczmarczyk", variants: "Antracyt (800m2); Brąz (400m2)", image: null },
+            { name: "Blacha płaska", sku: "BD-05", qty: "1400 m2", loc: "A-1", supplier: "Ruukki", handler: "Grzegorz Pająk", variants: "Czarny (400m2); Brąz (500m2); Grafitowy (500m2)", image: null },
+            { name: "Wkręty typu farmer", sku: "Far-02", qty: "2000 szt", loc: "A-2", supplier: "Koelner", handler: "Sebastian Kula", variants: "Czarny (2op.); Brąz (2op); Grafitowy (2op); Zielony (2op)", image: null },
+            { name: "Okna dachowe", sku: "Okn-01", qty: "10 kpl.", loc: "C-1", supplier: "Velux", handler: "Grzegorz Pająk", variants: "Grafitowy (5); Czarny (5)", image: null }
+        ];
+
+        let storedData = JSON.parse(localStorage.getItem('artDach_P'));
+        let products = (storedData && storedData.length > 0) ? storedData : fullDachList;
+        let archive = JSON.parse(localStorage.getItem('artDach_A')) || [];
+        let reports = JSON.parse(localStorage.getItem('artDach_R')) || [];
+
+        let editIdx = null; let editReportIdx = null; let sortCol = null; let sortAsc = true; let currentImagePath = null;
+
+        // ASYSTENT AI - LOGIKA MAGII
+        function toggleAI() {
+            const panel = document.getElementById('ai-panel');
+            if (panel.style.display === 'none' || panel.style.display === '') {
+                panel.style.display = 'flex';
+                analyzeWarehouse();
+            } else {
+                panel.style.display = 'none';
+            }
+        }
+
+        function analyzeWarehouse() {
+            const content = document.getElementById('ai-content');
+            content.innerHTML = "<div style='text-align:center; padding: 20px;'><p><i>Analizuję półki magazynowe... ⚙️</i></p></div>";
+
+            // Symulacja myślenia AI
+            setTimeout(() => {
+                let html = "";
+                let lowStock = [];
+                let missingLoc = [];
+                
+                products.forEach(p => {
+                    // Magiczne wyciąganie cyfr ze słów (np. "10 kpl" -> 10)
+                    let numMatch = p.qty.match(/\d+/);
+                    if (numMatch) {
+                        let num = parseInt(numMatch[0]);
+                        // Jeśli czegoś jest mniej niż 15 (niezależnie od jednostki), asystent uznaje to za małą ilość
+                        if (num < 15) lowStock.push(`<b>${p.name}</b> (zostało tylko: ${p.qty})`);
+                    }
+                    // Szukanie produktów bez podanego miejsca
+                    if (!p.loc || p.loc.trim() === "?" || p.loc.trim() === "") missingLoc.push(`<b>${p.name}</b>`);
+                });
+
+                html += `<div class="ai-insight">Witaj! Przeanalizowałem <b>${products.length}</b> rodzajów produktów na magazynie. Oto moje wnioski:</div>`;
+
+                if (lowStock.length > 0) {
+                    html += `<div class="ai-insight warning">⚠️ <b>OSTRZEŻENIE O ZAPASACH:</b><br>Zauważyłem, że poniższe towary powoli się kończą. Warto powiadomić zaopatrzenie:<br><br> - ${lowStock.join('<br> - ')}</div>`;
+                } else {
+                    html += `<div class="ai-insight" style="border-left-color: var(--accent);">✅ <b>ZAPASY:</b> Wygląda na to, że stany ilościowe wszystkich towarów są na bezpiecznym poziomie!</div>`;
+                }
+
+                if (missingLoc.length > 0) {
+                    html += `<div class="ai-insight warning">📍 <b>PORZĄDEK:</b><br>Ktoś odłożył towar i nie zapisał gdzie! Te produkty nie mają przypisanego regału/lokalizacji:<br><br> - ${missingLoc.join('<br> - ')}</div>`;
+                }
+
+                let hours = new Date().getHours();
+                let greeting = hours < 12 ? "Spokojnej i bezpiecznej porannej zmiany! ☕" : (hours < 18 ? "Owocnego popołudnia na magazynie! 📦" : "Dobrej wieczornej zmiany! Uważaj na wózki! 🚜");
+                html += `<div class="ai-insight" style="text-align:center; font-weight:bold;">${greeting}</div>`;
+
+                content.innerHTML = html;
+            }, 1000);
+        }
+
+        // WYBÓR ZDJĘCIA
+        document.getElementById('f-image').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            currentImagePath = "photos/" + file.name;
+            const tempUrl = URL.createObjectURL(file);
+            document.getElementById('form-image-preview').src = tempUrl;
+            document.getElementById('form-image-path').innerText = "Przypisana ścieżka: " + currentImagePath;
+            document.getElementById('image-preview-container').style.display = 'block';
+        });
+
+        // MOTYW
+        function updateThemeToggleText() {
+            const toggleBtn = document.getElementById('theme-toggle');
+            if (toggleBtn) toggleBtn.innerHTML = document.body.classList.contains('dark-mode') ? "☀️ JASNY MOTYW" : "🌙 CIEMNY MOTYW";
+        }
+
+        function toggleTheme() {
+            document.body.classList.toggle('dark-mode');
+            localStorage.setItem('artDach_theme', document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+            updateThemeToggleText();
+        }
+        updateThemeToggleText();
+
+        // STANDARDOWE FUNKCJE
+        function login() {
+            if (document.getElementById('user').value === "dklos" && document.getElementById('pass').value === "ArtDach2026") {
+                document.getElementById('login-page').style.display = 'none';
+                document.getElementById('main-system').style.display = 'block';
+                updateThemeToggleText(); renderAll();
+            } else alert("Błąd danych logowania!");
+        }
+
+        function showView(id) {
+            document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-links a').forEach(l => l.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if (document.getElementById('link-' + id)) document.getElementById('link-' + id).classList.add('active');
+        }
+
+        function renderAll() {
+            renderProducts();
+            const rBody = document.getElementById('reports-table-body'); rBody.innerHTML = "";
+            reports.forEach((r, i) => { rBody.innerHTML += `<tr><td>${r.id}</td><td>${r.date}</td><td>${r.type}</td><td style="text-align: right;"><button class="btn-edit" onclick="prepareEditReport(${i})">Edytuj</button><button class="btn-archive" onclick="archiveReport(${i})">Archiwizuj</button><button class="btn-delete" onclick="deleteReport(${i})">Usuń</button></td></tr>`; });
+            const aBody = document.getElementById('archive-table-body'); aBody.innerHTML = "";
+            archive.forEach((item, i) => { aBody.innerHTML += `<tr><td>${item.name}</td><td>${item.sku || '---'}</td><td>${item.parent}</td><td style="text-align: right;"><button class="btn-edit" onclick="restore(${i})">Przywróć</button><button class="btn-delete" onclick="deleteArchived(${i})">Usuń</button></td></tr>`; });
+            localStorage.setItem('artDach_P', JSON.stringify(products)); localStorage.setItem('artDach_A', JSON.stringify(archive)); localStorage.setItem('artDach_R', JSON.stringify(reports));
+        }
+
+        function renderProducts() {
+            const getVal = (key) => { const el = document.querySelector(`input[data-key="${key}"]`); return el ? el.value.toLowerCase() : ""; };
+            const fName = getVal('name'); const fSku = getVal('sku'); const fQty = getVal('qty'); const fLoc = getVal('loc'); const fSup = getVal('supplier'); const fHan = getVal('handler');
+            let filtered = products.filter(p => { return (p.name.toLowerCase().includes(fName) && p.sku.toLowerCase().includes(fSku) && p.qty.toLowerCase().includes(fQty) && p.loc.toLowerCase().includes(fLoc) && (p.supplier || '').toLowerCase().includes(fSup) && (p.handler || '').toLowerCase().includes(fHan)); });
+            if (sortCol) { filtered.sort((a, b) => { let valA = (a[sortCol] || '').toLowerCase(); let valB = (b[sortCol] || '').toLowerCase(); if (valA < valB) return sortAsc ? -1 : 1; if (valA > valB) return sortAsc ? 1 : -1; return 0; }); }
+            const pBody = document.getElementById('products-table-body'); pBody.innerHTML = "";
+            filtered.forEach(p => {
+                let originalIdx = products.indexOf(p);
+                let imgHtml = p.image ? `<img src="${p.image}" style="width:45px; height:45px; border-radius:6px; object-fit:cover; border:1px solid var(--border);" onerror="this.onerror=null; this.outerHTML='<div style=\\'font-size:9px; color:var(--danger);\\'>Brak pliku</div>';">` : `<div style="width:45px; height:45px; border-radius:6px; background: var(--filter-bg); color: var(--text-muted); display:flex; align-items:center; justify-content:center; font-size:18px; border:1px solid var(--border);">🏙️</div>`;
+                pBody.innerHTML += `<tr><td style="text-align: center; vertical-align: middle; padding: 5px;">${imgHtml}</td><td onclick="openModal(${originalIdx})" class="clickable-row">${p.name}</td><td>${p.sku}</td><td>${p.qty}</td><td>${p.loc}</td><td>${p.supplier || '---'}</td><td>${p.handler || '---'}</td><td style="text-align: right;"><button class="btn-edit" onclick="prepareEdit(${originalIdx})">Edytuj</button><button class="btn-archive" onclick="archiveFullProduct(${originalIdx})">Archiwizuj</button><button class="btn-delete" onclick="deleteFullProduct(${originalIdx})">Usuń</button></td></tr>`;
+            });
+        }
+
+        function applyFilters() { renderProducts(); }
+        function sortTable(key) { if (sortCol === key) sortAsc = !sortAsc; else { sortCol = key; sortAsc = true; } renderProducts(); }
+        function prepareEditReport(i) { editReportIdx = i; document.getElementById('report-form-title').innerText = "Edytuj Raport " + reports[i].id; document.getElementById('r-type').value = reports[i].type; showView('nowy-raport'); }
+        function saveReport() { if (editReportIdx !== null) { reports[editReportIdx].type = document.getElementById('r-type').value; editReportIdx = null; } else { const now = new Date(); reports.push({ id: "#R" + now.getTime().toString().slice(-4), date: now.toLocaleString(), type: document.getElementById('r-type').value }); } renderAll(); showView('raporty'); }
+        function archiveReport(i) { const r = reports.splice(i, 1)[0]; archive.push({ name: "Raport " + r.id, sku: r.type, parent: "Raporty", fullData: r, type: 'report' }); renderAll(); }
+        function deleteReport(i) { if (confirm("Usunąć raport trwale?")) { reports.splice(i, 1); renderAll(); } }
+        function prepareAddProduct() { editIdx = null; currentImagePath = null; document.getElementById('form-title').innerText = "Dodaj Produkt"; document.getElementById('f-image').value = ""; document.getElementById('image-preview-container').style.display = 'none'; ['f-name', 'f-sku', 'f-qty', 'f-loc', 'f-supplier', 'f-handler', 'f-variants'].forEach(id => document.getElementById(id).value = ""); showView('produkt-form'); }
+        function saveProduct() { const p = { name: document.getElementById('f-name').value, sku: document.getElementById('f-sku').value, qty: document.getElementById('f-qty').value, loc: document.getElementById('f-loc').value, supplier: document.getElementById('f-supplier').value, handler: document.getElementById('f-handler').value, variants: document.getElementById('f-variants').value, image: currentImagePath }; if (editIdx !== null) products[editIdx] = p; else products.push(p); renderAll(); showView('stany'); }
+        function deleteFullProduct(i) { if (confirm("Usunąć produkt?")) { products.splice(i, 1); renderAll(); } }
+        function archiveFullProduct(i) { const p = products.splice(i, 1)[0]; archive.push({ name: p.name, sku: p.sku, parent: "Produkty", fullData: p, type: 'product' }); renderAll(); }
+        function prepareEdit(i) { editIdx = i; const p = products[i]; currentImagePath = p.image; document.getElementById('form-title').innerText = "Edytuj Produkt"; document.getElementById('f-image').value = ""; if (currentImagePath) { document.getElementById('form-image-preview').src = currentImagePath; document.getElementById('form-image-path').innerText = "Obecna ścieżka: " + currentImagePath; document.getElementById('image-preview-container').style.display = 'block'; } else { document.getElementById('image-preview-container').style.display = 'none'; } document.getElementById('f-name').value = p.name; document.getElementById('f-sku').value = p.sku; document.getElementById('f-qty').value = p.qty; document.getElementById('f-loc').value = p.loc; document.getElementById('f-supplier').value = p.supplier || ""; document.getElementById('f-handler').value = p.handler || ""; document.getElementById('f-variants').value = p.variants; showView('produkt-form'); }
+        function openModal(i) { const p = products[i]; const mList = document.getElementById('m-variants-list'); const mImg = document.getElementById('m-image'); document.getElementById('m-title').innerText = p.name; if (p.image) { mImg.src = p.image; mImg.style.display = 'block'; mImg.onerror = function() { this.style.display = 'none'; }; } else { mImg.style.display = 'none'; } mList.innerHTML = ""; let vars = p.variants.split(';').filter(v => v.trim() !== ""); vars.forEach((v, vIdx) => { mList.innerHTML += `<div class="variant-item"><span>${v}</span><div><button class="btn-edit" onclick="editVar(${i}, ${vIdx})">Edytuj</button><button class="btn-archive" onclick="archiveVar(${i}, ${vIdx})">Archiwizuj</button><button class="btn-delete" onclick="deleteVar(${i}, ${vIdx})">Usuń</button></div></div>`; }); document.getElementById('product-modal').style.display = "block"; }
+        function editVar(pIdx, vIdx) { let p = products[pIdx]; let vars = p.variants.split(';').map(x => x.trim()); let newVal = prompt("Edytuj wariant:", vars[vIdx]); if (newVal) { vars[vIdx] = newVal; p.variants = vars.join('; '); renderAll(); openModal(pIdx); } }
+        function archiveVar(pIdx, vIdx) { let p = products[pIdx]; let vars = p.variants.split(';').map(x => x.trim()); let removed = vars.splice(vIdx, 1)[0]; archive.push({ name: removed, sku: p.sku, parent: p.name, type: 'variant' }); p.variants = vars.join('; '); renderAll(); openModal(pIdx); }
+        function deleteVar(pIdx, vIdx) { if (confirm("Usunąć ten wariant?")) { let p = products[pIdx]; let vars = p.variants.split(';').map(x => x.trim()); vars.splice(vIdx, 1); p.variants = vars.join('; '); renderAll(); openModal(pIdx); } }
+        function restore(i) { const item = archive.splice(i, 1)[0]; if (item.type === 'report') reports.push(item.fullData); else if (item.type === 'product') products.push(item.fullData); else { let p = products.find(x => x.name === item.parent); if (p) p.variants += (p.variants ? "; " : "") + item.name; else products.push({ name: item.parent, sku: item.sku, qty: "0", loc: "?", supplier: "", handler: "", variants: item.name, image: null }); } renderAll(); }
+        function deleteArchived(i) { archive.splice(i, 1); renderAll(); }
+        function closeModal() { document.getElementById('product-modal').style.display = "none"; }
+    </script>
+</body>
+</html>
